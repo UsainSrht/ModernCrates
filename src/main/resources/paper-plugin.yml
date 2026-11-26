@@ -30,3 +30,6 @@ dependencies:
     FancyTags:
       required: false
       join-classpath: false
+    SCChat:
+      required: false
+      join-classpath: false

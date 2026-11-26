@@ -213,7 +213,7 @@
     <java.version>25</java.version>
     <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     <paper.version>1.21.11-R0.1-SNAPSHOT</paper.version>
-    <itemapi.version>1.0.11</itemapi.version>
+    <itemapi.version>1.0.13</itemapi.version>
     <miniplaceholders.version>3.2.0</miniplaceholders.version>
     <yamlmessage.version>1.0.0</yamlmessage.version>
     <luckperms.version>5.4</luckperms.version>

@@ -119,6 +119,15 @@ public final class PlaceholderUtil {
         return combine(null, customResolvers);
     }
 
+    private static final java.util.Set<String> WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    private static void warnOnce(String name, Throwable t) {
+        if (WARNED.add(name)) {
+            Bukkit.getLogger().log(java.util.logging.Level.WARNING,
+                    "[ModernCrates] MiniPlaceholders audience placeholder <" + name + "> failed to resolve", t);
+        }
+    }
+
     private static @Nullable TagResolver getAudienceBoundResolver(@NotNull Audience audience) {
         return new TagResolver() {
             @Override
@@ -145,7 +154,9 @@ public final class PlaceholderUtil {
                                     if (res != null) {
                                         return res.tag(audience, args, ctx);
                                     }
-                                } catch (Throwable ignored) {}
+                                } catch (Throwable t) {
+                                    warnOnce(name, t);
+                                }
                             }
                         }
                     }
