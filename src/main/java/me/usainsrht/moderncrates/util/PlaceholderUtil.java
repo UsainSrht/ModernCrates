@@ -1,9 +1,6 @@
 package me.usainsrht.moderncrates.util;
 
-import io.github.miniplaceholders.api.Expansion;
 import io.github.miniplaceholders.api.MiniPlaceholders;
-import io.github.miniplaceholders.api.placeholder.AudiencePlaceholder;
-import io.github.miniplaceholders.api.resolver.AudienceTagResolver;
 import me.usainsrht.moderncrates.api.crate.Crate;
 import me.usainsrht.moderncrates.api.reward.Reward;
 import me.usainsrht.moderncrates.hook.LuckPermsHook;
@@ -23,7 +20,6 @@ import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -97,7 +93,9 @@ public final class PlaceholderUtil {
                 if (global != null) {
                     resolvers.add(global);
                 }
-            } catch (Throwable ignored) {}
+            } catch (Throwable t) {
+                warnOnce("<global>", t);
+            }
 
             if (audience != null) {
                 try {
@@ -128,6 +126,30 @@ public final class PlaceholderUtil {
         }
     }
 
+    // NOTE: Expansion#registeredAudiencePlaceholders() throws ClassCastException in
+    // MiniPlaceholders 3.2.0 (Placeholder[] cast to AudiencePlaceholder[]), so look up by name instead.
+    private static @Nullable io.github.miniplaceholders.api.placeholder.AudiencePlaceholder<?> findAudiencePlaceholder(
+            String tag, Audience audience) {
+        for (io.github.miniplaceholders.api.Expansion expansion : MiniPlaceholders.expansionsAvailable()) {
+            if (expansion == null) continue;
+            String prefix = expansion.name() + "_";
+            String[] candidates = tag.regionMatches(true, 0, prefix, 0, prefix.length())
+                    ? new String[]{tag, tag.substring(prefix.length())}
+                    : new String[]{tag};
+            for (String candidate : candidates) {
+                try {
+                    var p = expansion.audiencePlaceholderByName(candidate);
+                    if (p == null) continue;
+                    Class<?> target = p.targetClass();
+                    if (target != null && !target.isInstance(audience)) continue;
+                    return p;
+                } catch (Throwable ignored) {
+                }
+            }
+        }
+        return null;
+    }
+
     private static @Nullable TagResolver getAudienceBoundResolver(@NotNull Audience audience) {
         return new TagResolver() {
             @Override
@@ -136,55 +158,26 @@ public final class PlaceholderUtil {
                     @NotNull net.kyori.adventure.text.minimessage.tag.resolver.ArgumentQueue args,
                     @NotNull net.kyori.adventure.text.minimessage.Context ctx) {
                 try {
-                    Collection<Expansion> expansions = MiniPlaceholders.expansionsAvailable();
-                    if (expansions == null) return null;
-                    for (Expansion expansion : expansions) {
-                        if (expansion == null) continue;
-                        Collection<AudiencePlaceholder<?>> placeholders = expansion.registeredAudiencePlaceholders();
-                        if (placeholders == null) continue;
-                        for (AudiencePlaceholder<?> placeholder : placeholders) {
-                            if (placeholder != null && placeholder.has(name)) {
-                                Class<?> targetClass = placeholder.targetClass();
-                                if (targetClass != null && !targetClass.isInstance(audience)) {
-                                    continue;
-                                }
-                                try {
-                                    @SuppressWarnings("unchecked")
-                                    AudienceTagResolver<Audience> res = (AudienceTagResolver<Audience>) placeholder.resolver();
-                                    if (res != null) {
-                                        return res.tag(audience, args, ctx);
-                                    }
-                                } catch (Throwable t) {
-                                    warnOnce(name, t);
-                                }
-                            }
-                        }
-                    }
-                } catch (Throwable ignored) {}
-                return null;
+                    var p = findAudiencePlaceholder(name, audience);
+                    if (p == null) return null;
+                    @SuppressWarnings("unchecked")
+                    io.github.miniplaceholders.api.resolver.AudienceTagResolver<Audience> res =
+                            (io.github.miniplaceholders.api.resolver.AudienceTagResolver<Audience>) p.resolver();
+                    return res.tag(audience, args, ctx);
+                } catch (Throwable t) {
+                    warnOnce(name, t);
+                    return null;
+                }
             }
 
             @Override
             public boolean has(@NotNull String name) {
                 try {
-                    Collection<Expansion> expansions = MiniPlaceholders.expansionsAvailable();
-                    if (expansions == null) return false;
-                    for (Expansion expansion : expansions) {
-                        if (expansion == null) continue;
-                        Collection<AudiencePlaceholder<?>> placeholders = expansion.registeredAudiencePlaceholders();
-                        if (placeholders == null) continue;
-                        for (AudiencePlaceholder<?> placeholder : placeholders) {
-                            if (placeholder != null && placeholder.has(name)) {
-                                Class<?> targetClass = placeholder.targetClass();
-                                if (targetClass != null && !targetClass.isInstance(audience)) {
-                                    continue;
-                                }
-                                return true;
-                            }
-                        }
-                    }
-                } catch (Throwable ignored) {}
-                return false;
+                    return findAudiencePlaceholder(name, audience) != null;
+                } catch (Throwable t) {
+                    warnOnce(name, t);
+                    return false;
+                }
             }
         };
     }
